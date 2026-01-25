@@ -42,39 +42,23 @@ export default function HistoryPage() {
 
   const fetchAuditLogs = async () => {
     try {
-      // In a real app, you'd have an audit_logs table
-      // For now, we'll simulate with recent timetable entries
-      const { data } = await supabase
-        .from('timetable_entries')
-        .select(`
-          id,
-          created_at,
-          updated_at,
-          course:courses(name, code),
-          classroom:classrooms(name),
-          teacher:teachers(user:users(full_name))
-        `)
-        .order('updated_at', { ascending: false })
-        .limit(50);
+      // Fetch from actual audit_logs table
+      const response = await fetch('/api/audit-logs?limit=100');
+      const { logs } = await response.json();
 
-      // Transform to audit-like format
-      const logs: AuditEntry[] = (data || []).map((entry: any) => ({
-        id: entry.id,
-        action: 'UPDATE',
-        table_name: 'timetable_entries',
-        record_id: entry.id,
-        old_data: null,
-        new_data: {
-          course: entry.course?.name,
-          room: entry.classroom?.name,
-          teacher: entry.teacher?.user?.full_name,
-        },
-        user_id: 'admin',
-        user_email: 'admin@uy1.cm',
-        created_at: entry.updated_at || entry.created_at,
+      const formattedLogs: AuditEntry[] = (logs || []).map((log: any) => ({
+        id: log.id,
+        action: log.action,
+        table_name: log.table_name,
+        record_id: log.record_id,
+        old_data: log.old_data,
+        new_data: log.new_data,
+        user_id: log.user_id,
+        user_email: log.user?.email || 'Unknown',
+        created_at: log.created_at,
       }));
 
-      setAuditLogs(logs);
+      setAuditLogs(formattedLogs);
     } catch (error) {
       console.error('Error fetching audit logs:', error);
     } finally {

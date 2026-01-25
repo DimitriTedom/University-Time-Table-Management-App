@@ -71,6 +71,7 @@ export default function ArbitrationPage() {
 
   const fetchTimetableEntries = async () => {
     try {
+      // Fetch timetable entries
       const { data } = await supabase
         .from('timetable_entries')
         .select(`
@@ -79,14 +80,42 @@ export default function ArbitrationPage() {
           classroom:classrooms(name, capacity),
           teacher:teachers(id, user:users(full_name)),
           time_slot:time_slots(start_time, end_time),
-          program_level:program_levels(name, level_number, program_id)
+          program_level:program_levels(name, level_number, program_id),
+          room:rooms(name, capacity),
+          class:classes(name)
         `)
         .order('day_of_week');
 
       setTimetableEntries(data || []);
-      detectConflicts(data || []);
+      
+      // Use the database conflict detection function
+      await detectConflictsFromDB();
     } catch (error) {
       console.error('Error fetching timetable:', error);
+    }
+  };
+
+  const detectConflictsFromDB = async () => {
+    try {
+      // Call the API route that uses the database function
+      const response = await fetch('/api/timetable/conflicts');
+      const { conflicts: dbConflicts } = await response.json();
+      
+      // Transform conflicts to match UI format
+      const formattedConflicts: Conflict[] = (dbConflicts || []).map((c: any) => ({
+        id: c.conflict_id,
+        type: c.conflict_type as 'room' | 'teacher',
+        day: '', // Will be filled from entries
+        timeSlot: '',
+        entries: [{ id: c.entry1_id }, { id: c.entry2_id }],
+        description: c.details,
+      }));
+
+      setConflicts(formattedConflicts);
+    } catch (error) {
+      console.error('Error detecting conflicts:', error);
+      // Fallback to client-side detection
+      detectConflicts(timetableEntries);
     }
   };
 
