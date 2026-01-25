@@ -1,0 +1,218 @@
+// Example: Using Supabase Auth in your components
+
+// ============================================
+// CLIENT COMPONENTS
+// ============================================
+
+// 1. Get current user in a client component
+'use client';
+import { useUser } from '@/lib/supabase/hooks';
+
+export function UserProfile() {
+  const { user, loading } = useUser();
+
+  if (loading) return <div>Loading...</div>;
+  if (!user) return <div>Not signed in</div>;
+
+  return <div>Welcome, {user.email}!</div>;
+}
+
+// 2. Use Supabase client in a client component
+'use client';
+import { useSupabase } from '@/lib/supabase/hooks';
+
+export function MyComponent() {
+  const supabase = useSupabase();
+
+  const fetchData = async () => {
+    const { data, error } = await supabase
+      .from('users')
+      .select('*')
+      .eq('id', user.id)
+      .single();
+  };
+}
+
+// ============================================
+// SERVER COMPONENTS
+// ============================================
+
+// 3. Get current user in a server component
+import { createSupabaseServerClient } from '@/lib/supabase/server';
+
+export default async function ServerComponent() {
+  const supabase = await createSupabaseServerClient();
+  
+  const { data: { user } } = await supabase.auth.getUser();
+  
+  if (!user) {
+    redirect('/sign-in');
+  }
+
+  return <div>Welcome, {user.email}!</div>;
+}
+
+// 4. Fetch data in a server component
+import { createSupabaseServerClient } from '@/lib/supabase/server';
+
+export default async function DataComponent() {
+  const supabase = await createSupabaseServerClient();
+  
+  const { data: users } = await supabase
+    .from('users')
+    .select('*');
+
+  return (
+    <ul>
+      {users?.map(user => (
+        <li key={user.id}>{user.full_name}</li>
+      ))}
+    </ul>
+  );
+}
+
+// ============================================
+// SERVER ACTIONS
+// ============================================
+
+// 5. Server action with authentication
+'use server';
+import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { revalidatePath } from 'next/cache';
+
+export async function updateProfile(formData: FormData) {
+  const supabase = await createSupabaseServerClient();
+  
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error('Not authenticated');
+
+  const fullName = formData.get('full_name') as string;
+
+  const { error } = await supabase
+    .from('users')
+    .update({ full_name: fullName })
+    .eq('id', user.id);
+
+  if (error) throw error;
+
+  revalidatePath('/profile');
+}
+
+// ============================================
+// API ROUTES
+// ============================================
+
+// 6. API route with authentication
+import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { NextResponse } from 'next/server';
+
+export async function GET() {
+  const supabase = await createSupabaseServerClient();
+  
+  const { data: { user } } = await supabase.auth.getUser();
+  
+  if (!user) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  const { data } = await supabase
+    .from('users')
+    .select('*')
+    .eq('id', user.id)
+    .single();
+
+  return NextResponse.json(data);
+}
+
+// ============================================
+// SIGN OUT
+// ============================================
+
+// 7. Sign out function
+'use client';
+import { useSupabase } from '@/lib/supabase/hooks';
+import { useRouter } from 'next/navigation';
+
+export function SignOutButton() {
+  const supabase = useSupabase();
+  const router = useRouter();
+
+  const handleSignOut = async () => {
+    await supabase.auth.signOut();
+    router.push('/sign-in');
+    router.refresh();
+  };
+
+  return <button onClick={handleSignOut}>Sign Out</button>;
+}
+
+// ============================================
+// PASSWORD RESET (Optional - to implement)
+// ============================================
+
+// 8. Request password reset
+'use client';
+import { useSupabase } from '@/lib/supabase/hooks';
+
+export function ForgotPassword() {
+  const supabase = useSupabase();
+
+  const handleReset = async (email: string) => {
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${window.location.origin}/reset-password`,
+    });
+    
+    if (error) {
+      console.error('Error:', error.message);
+    } else {
+      console.log('Password reset email sent!');
+    }
+  };
+
+  return <button onClick={() => handleReset('user@email.com')}>Reset Password</button>;
+}
+
+// ============================================
+// UPDATE PASSWORD
+// ============================================
+
+// 9. Update password
+'use client';
+import { useSupabase } from '@/lib/supabase/hooks';
+
+export function UpdatePassword() {
+  const supabase = useSupabase();
+
+  const handleUpdate = async (newPassword: string) => {
+    const { error } = await supabase.auth.updateUser({
+      password: newPassword,
+    });
+    
+    if (error) {
+      console.error('Error:', error.message);
+    } else {
+      console.log('Password updated!');
+    }
+  };
+
+  return <button onClick={() => handleUpdate('newpassword123')}>Update Password</button>;
+}
+
+// ============================================
+// ADMIN OPERATIONS
+// ============================================
+
+// 10. Admin operations (use service role key)
+import { createSupabaseAdminClient } from '@/lib/supabase/server';
+
+export async function adminDeleteUser(userId: string) {
+  const supabase = createSupabaseAdminClient();
+  
+  // Admin client bypasses RLS
+  const { error } = await supabase
+    .from('users')
+    .delete()
+    .eq('id', userId);
+
+  if (error) throw error;
+}

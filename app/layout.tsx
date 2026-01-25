@@ -1,16 +1,22 @@
 import type { Metadata } from "next";
+import { ClerkProvider } from "@clerk/nextjs";
+import { Navbar } from "@/components/navbar";
+import { Toaster } from "@/components/ui/sonner";
 import "../styles/globals.css";
 
 export const metadata: Metadata = {
   title: {
-    default: "Snowdev NextJs Template",
-    template: "%s | Snowdev NextJs Template",
+    default: "University Timetable Management",
+    template: "%s | University Timetable",
   },
   description:
-    "",
+    "Système de gestion d'emploi du temps universitaire",
   keywords: [
-    "snowdev",
-    "template"
+    "university",
+    "timetable",
+    "schedule",
+    "management",
+    "education"
   ],
   authors: [{ name: "Dimitri Tedom", url: "https://github.com/DimitriTedom" }],
   metadataBase: new URL("https://snow-dev-portfolio-mu.vercel.app/"),
@@ -58,12 +64,14 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <body
-        className={`font-nexa`}
-      >
-        {children}
-      </body>
-    </html>
+    <ClerkProvider>
+      <html lang="fr" suppressHydrationWarning>
+        <body className="font-nexa antialiased">
+          <Navbar />
+          <main className="min-h-screen">{children}</main>
+          <Toaster />
+        </body>
+      </html>
+    </ClerkProvider>
   );
 }
