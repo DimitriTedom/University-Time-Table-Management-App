@@ -267,7 +267,11 @@ CREATE POLICY "Service role can manage students" ON students
 
 CREATE POLICY "Students can view own data" ON students
   FOR SELECT
-  USING (user_id = user_id());
+  USING (user_id = (auth.jwt()->>'sub')::text);
+
+CREATE POLICY "Users can create own student profile" ON students
+  FOR INSERT
+  WITH CHECK (user_id = (auth.jwt()->>'sub')::text);
 
 CREATE POLICY "Admins can manage students" ON students
   FOR ALL
