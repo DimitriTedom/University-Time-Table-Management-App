@@ -12,14 +12,23 @@ import { Button } from '@/components/ui/button';
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
+const TIME_SLOTS = [
+  { id: '1', start_time: '07:00', end_time: '10:00', name: '07:00 - 10:00' },
+  { id: '2', start_time: '10:00', end_time: '13:00', name: '10:00 - 13:00' },
+  { id: '3', start_time: '13:00', end_time: '16:00', name: '13:00 - 16:00' },
+  { id: '4', start_time: '16:00', end_time: '19:00', name: '16:00 - 19:00' },
+  { id: '5', start_time: '19:00', end_time: '22:00', name: '19:00 - 22:00' },
+];
+
 export default function PublicTimetablePage() {
   const supabase = useSupabase();
   const [programs, setPrograms] = useState<any[]>([]);
   const [levels, setLevels] = useState<any[]>([]);
-  const [timeSlots, setTimeSlots] = useState<any[]>([]);
+  const [classes, setClasses] = useState<any[]>([]);
   const [timetable, setTimetable] = useState<any[]>([]);
   const [selectedProgram, setSelectedProgram] = useState<string>('');
   const [selectedLevel, setSelectedLevel] = useState<string>('');
+  const [selectedClass, setSelectedClass] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const [loadingTimetable, setLoadingTimetable] = useState(false);
 
@@ -28,10 +37,22 @@ export default function PublicTimetablePage() {
   }, []);
 
   useEffect(() => {
-    if (selectedProgram && selectedLevel) {
+    if (selectedProgram) {
+      fetchLevels();
+    }
+  }, [selectedProgram]);
+
+  useEffect(() => {
+    if (selectedLevel) {
+      fetchClasses();
+    }
+  }, [selectedLevel]);
+
+  useEffect(() => {
+    if (selectedClass) {
       fetchTimetable();
     }
-  }, [selectedProgram, selectedLevel]);
+  }, [selectedClass]);
 
   const fetchInitialData = async () => {
     try {
@@ -41,24 +62,42 @@ export default function PublicTimetablePage() {
         .select('*')
         .order('name');
       setPrograms(programsData || []);
-
-      // Fetch program levels
-      const { data: levelsData } = await supabase
-        .from('program_levels')
-        .select('*')
-        .order('level_code');
-      setLevels(levelsData || []);
-
-      // Fetch time slots
-      const { data: slotsData } = await supabase
-        .from('time_slots')
-        .select('*')
-        .order('start_time');
-      setTimeSlots(slotsData || []);
     } catch (error) {
       console.error('Error fetching initial data:', error);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchLevels = async () => {
+    try {
+      const { data: levelsData } = await supabase
+        .from('levels')
+        .select('*')
+        .eq('program_id', selectedProgram)
+        .order('level_number');
+      setLevels(levelsData || []);
+      setSelectedLevel('');
+      setSelectedClass('');
+      setClasses([]);
+      setTimetable([]);
+    } catch (error) {
+      console.error('Error fetching levels:', error);
+    }
+  };
+
+  const fetchClasses = async () => {
+    try {
+      const { data: classesData } = await supabase
+        .from('classes')
+        .select('*')
+        .eq('level_id', selectedLevel)
+        .order('name');
+      setClasses(classesData || []);
+      setSelectedClass('');
+      setTimetable([]);
+    } catch (error) {
+      console.error('Error fetching classes:', error);
     }
   };
 
@@ -70,12 +109,12 @@ export default function PublicTimetablePage() {
         .select(`
           *,
           course:courses(name, code, credits),
-          teacher:teachers(user_id, users(full_name)),
-          classroom:classrooms(name, building, code),
-          time_slot:time_slots(id, start_time, end_time, name)
+          teacher:teachers(id, user:users(full_name)),
+          room:rooms(name, building, capacity)
         `)
-        .eq('program_level_id', selectedLevel)
-        .order('day_of_week');
+        .eq('class_id', selectedClass)
+        .order('day_of_week')
+        .order('start_time');
 
       setTimetable(data || []);
     } catch (error) {
@@ -85,9 +124,10 @@ export default function PublicTimetablePage() {
     }
   };
 
-  const getTimetableEntry = (day: string, timeSlotId: string) => {
+  const getTimetableEntry = (day: string, slotStartTime: string) => {
+    const dayIndex = DAYS.indexOf(day) + 1;
     return timetable.find(
-      (entry) => entry.day_of_week === day && entry.time_slot_id === timeSlotId
+      (entry) => entry.day_of_week === dayIndex && entry.start_time === slotStartTime
     );
   };
 
@@ -105,6 +145,7 @@ export default function PublicTimetablePage() {
 
   const selectedProgramData = programs.find(p => p.id === selectedProgram);
   const selectedLevelData = levels.find(l => l.id === selectedLevel);
+  const selectedClassData = classes.find(c => c.id === selectedClass);
 
   if (loading) {
     return (
@@ -136,14 +177,14 @@ export default function PublicTimetablePage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <GraduationCap className="h-5 w-5" />
-            Select Program & Level
+            Select Program, Level & Class
           </CardTitle>
           <CardDescription>
-            Choose your program and academic level to view the timetable
+            Choose your program, academic level and class to view the timetable
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid gap-4 md:grid-cols-3">
             <div className="space-y-2">
               <label className="text-sm font-medium">Program</label>
               <Select value={selectedProgram} onValueChange={setSelectedProgram}>
@@ -153,7 +194,7 @@ export default function PublicTimetablePage() {
                 <SelectContent>
                   {programs.map((program) => (
                     <SelectItem key={program.id} value={program.id}>
-                      {program.name} ({program.code})
+                      {program.name}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -173,7 +214,27 @@ export default function PublicTimetablePage() {
                 <SelectContent>
                   {levels.map((level) => (
                     <SelectItem key={level.id} value={level.id}>
-                      {level.level_name} ({level.level_code})
+                      Level {level.level_number} - {level.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Class</label>
+              <Select 
+                value={selectedClass} 
+                onValueChange={setSelectedClass}
+                disabled={!selectedLevel}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select a class" />
+                </SelectTrigger>
+                <SelectContent>
+                  {classes.map((cls) => (
+                    <SelectItem key={cls.id} value={cls.id}>
+                      {cls.name}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -181,7 +242,7 @@ export default function PublicTimetablePage() {
             </div>
           </div>
 
-          {selectedProgramData && selectedLevelData && (
+          {selectedProgramData && selectedLevelData && selectedClassData && (
             <div className="mt-4 p-4 bg-muted rounded-lg">
               <p className="text-sm font-medium mb-2">Selected:</p>
               <div className="flex flex-wrap gap-2">
@@ -189,7 +250,10 @@ export default function PublicTimetablePage() {
                   {selectedProgramData.name}
                 </Badge>
                 <Badge variant="secondary" className="text-sm">
-                  {selectedLevelData.level_name}
+                  Level {selectedLevelData.level_number}
+                </Badge>
+                <Badge variant="outline" className="text-sm">
+                  {selectedClassData.name}
                 </Badge>
               </div>
             </div>
@@ -198,13 +262,13 @@ export default function PublicTimetablePage() {
       </Card>
 
       {/* Timetable Display */}
-      {!selectedProgram || !selectedLevel ? (
+      {!selectedClass ? (
         <Card>
           <CardContent className="flex flex-col items-center justify-center py-16">
             <Calendar className="h-16 w-16 text-muted-foreground/50 mb-4" />
-            <h3 className="text-lg font-semibold mb-2">No Program Selected</h3>
+            <h3 className="text-lg font-semibold mb-2">No Class Selected</h3>
             <p className="text-muted-foreground text-center max-w-md mb-6">
-              Please select a program and level above to view the weekly timetable.
+              Please select a program, level, and class above to view the weekly timetable.
             </p>
             <div className="flex gap-3">
               <Button asChild>
@@ -225,7 +289,7 @@ export default function PublicTimetablePage() {
               <div>
                 <CardTitle>Weekly Timetable</CardTitle>
                 <CardDescription>
-                  {selectedProgramData?.name} - {selectedLevelData?.level_name}
+                  {selectedProgramData?.name} - Level {selectedLevelData?.level_number} - {selectedClassData?.name}
                 </CardDescription>
               </div>
               <div className="text-sm text-muted-foreground">
@@ -244,7 +308,7 @@ export default function PublicTimetablePage() {
                 <BookOpen className="h-16 w-16 text-muted-foreground/50 mx-auto mb-4" />
                 <h3 className="text-lg font-semibold mb-2">No Timetable Available</h3>
                 <p className="text-muted-foreground">
-                  The timetable for this program level hasn't been published yet.
+                  The timetable for this class hasn't been published yet.
                 </p>
               </div>
             ) : (
@@ -263,18 +327,18 @@ export default function PublicTimetablePage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {timeSlots.map((slot) => (
+                    {TIME_SLOTS.map((slot) => (
                       <tr key={slot.id} className="border-b hover:bg-muted/30 transition-colors">
                         <td className="p-3 border-r font-medium text-sm sticky left-0 bg-background">
                           <div className="flex flex-col">
-                            <span>{slot.start_time?.slice(0, 5)}</span>
+                            <span>{slot.start_time}</span>
                             <span className="text-xs text-muted-foreground">
-                              {slot.end_time?.slice(0, 5)}
+                              {slot.end_time}
                             </span>
                           </div>
                         </td>
                         {DAYS.map((day, dayIndex) => {
-                          const entry = getTimetableEntry(day, slot.id);
+                          const entry = getTimetableEntry(day, slot.start_time);
                           return (
                             <td key={`${day}-${slot.id}`} className="p-2 border-r">
                               {entry ? (
@@ -282,20 +346,27 @@ export default function PublicTimetablePage() {
                                   <div className="font-semibold text-sm mb-1">
                                     {entry.course?.name}
                                   </div>
-                                  <Badge variant="secondary" className="text-xs mb-2">
-                                    {entry.course?.code}
-                                  </Badge>
+                                  <div className="flex items-center gap-2 mb-2">
+                                    <Badge variant="secondary" className="text-xs">
+                                      {entry.course?.code}
+                                    </Badge>
+                                    {entry.course_type && (
+                                      <Badge variant="outline" className="text-xs">
+                                        {entry.course_type}
+                                      </Badge>
+                                    )}
+                                  </div>
                                   <div className="space-y-1 text-xs text-muted-foreground">
                                     <div className="flex items-center gap-1">
                                       <User className="h-3 w-3" />
                                       <span className="truncate">
-                                        {entry.teacher?.users?.full_name || 'TBA'}
+                                        {entry.teacher?.user?.full_name || 'TBA'}
                                       </span>
                                     </div>
                                     <div className="flex items-center gap-1">
                                       <MapPin className="h-3 w-3" />
                                       <span className="truncate">
-                                        {entry.classroom?.name}
+                                        {entry.room?.name} ({entry.room?.building})
                                       </span>
                                     </div>
                                   </div>
@@ -319,7 +390,7 @@ export default function PublicTimetablePage() {
       )}
 
       {/* Call to Action */}
-      {selectedProgram && selectedLevel && timetable.length > 0 && (
+      {selectedClass && timetable.length > 0 && (
         <Card className="mt-6 bg-primary/5 border-primary/20">
           <CardContent className="flex flex-col md:flex-row items-center justify-between gap-4 py-6">
             <div>
