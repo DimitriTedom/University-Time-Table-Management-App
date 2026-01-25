@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { createClient } from '@supabase/supabase-js';
+import { useSupabase } from '@/lib/supabase/hooks';
 
 interface StudentOnboardingModalProps {
   open: boolean;
@@ -15,6 +15,7 @@ interface StudentOnboardingModalProps {
 
 export function StudentOnboardingModal({ open, onComplete }: StudentOnboardingModalProps) {
   const { user } = useUser();
+  const supabase = useSupabase();
   const [loading, setLoading] = useState(false);
   const [departments, setDepartments] = useState<any[]>([]);
   const [programs, setPrograms] = useState<any[]>([]);
@@ -23,11 +24,6 @@ export function StudentOnboardingModal({ open, onComplete }: StudentOnboardingMo
   const [selectedDepartment, setSelectedDepartment] = useState('');
   const [selectedProgram, setSelectedProgram] = useState('');
   const [selectedLevel, setSelectedLevel] = useState('');
-
-  const supabase = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-  );
 
   useEffect(() => {
     fetchDepartments();
