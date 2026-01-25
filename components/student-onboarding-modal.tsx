@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useSupabase } from '@/lib/supabase/hooks';
+import { createStudent } from '@/app/actions/create-student';
 
 interface StudentOnboardingModalProps {
   open: boolean;
@@ -81,20 +82,19 @@ export function StudentOnboardingModal({ open, onComplete }: StudentOnboardingMo
       const randomNum = Math.floor(Math.random() * 10000).toString().padStart(4, '0');
       const studentNumber = `UY1-${year}-${randomNum}`;
 
-      const { error } = await supabase
-        .from('students')
-        .insert({
-          user_id: user.id,
-          student_number: studentNumber,
-          program_level_id: selectedLevel,
-        });
+      const result = await createStudent({
+        programLevelId: selectedLevel,
+        studentNumber,
+      });
 
-      if (error) throw error;
+      if (!result.success) {
+        throw new Error(result.error || 'Failed to create profile');
+      }
 
       onComplete();
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error creating student profile:', error);
-      alert('Failed to create profile. Please try again.');
+      alert(error.message || 'Failed to create profile. Please try again.');
     } finally {
       setLoading(false);
     }
