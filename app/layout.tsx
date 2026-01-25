@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { ClerkProvider } from "@clerk/nextjs";
-import { Navbar } from "@/components/navbar";
 import { Toaster } from "@/components/ui/sonner";
 import "../styles/globals.css";
 
@@ -67,7 +66,6 @@ export default function RootLayout({
     <ClerkProvider>
       <html lang="fr" suppressHydrationWarning>
         <body className="font-nexa antialiased">
-          <Navbar />
           <main className="min-h-screen">{children}</main>
           <Toaster />
         </body>

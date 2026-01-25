@@ -100,7 +100,7 @@ CREATE TABLE program_levels (
 -- Students
 CREATE TABLE students (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id TEXT DEFAULT user_id() REFERENCES users(id) ON DELETE CASCADE,
+  user_id TEXT DEFAULT (auth.jwt()->>'sub')::text REFERENCES users(id) ON DELETE CASCADE,
   student_number TEXT UNIQUE NOT NULL,
   program_level_id UUID REFERENCES program_levels(id),
   enrollment_date DATE DEFAULT CURRENT_DATE,
@@ -110,7 +110,7 @@ CREATE TABLE students (
 -- Teachers
 CREATE TABLE teachers (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id TEXT DEFAULT user_id() REFERENCES users(id) ON DELETE CASCADE,
+  user_id TEXT DEFAULT (auth.jwt()->>'sub')::text REFERENCES users(id) ON DELETE CASCADE,
   employee_number TEXT UNIQUE NOT NULL,
   department_id UUID REFERENCES departments(id),
   title TEXT,
@@ -188,7 +188,7 @@ CREATE TABLE timetable_entries (
 -- Notifications
 CREATE TABLE notifications (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id TEXT DEFAULT user_id() REFERENCES users(id) ON DELETE CASCADE,
+  user_id TEXT DEFAULT (auth.jwt()->>'sub')::text REFERENCES users(id) ON DELETE CASCADE,
   type notification_type NOT NULL,
   title TEXT NOT NULL,
   message TEXT NOT NULL,

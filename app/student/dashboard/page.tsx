@@ -11,6 +11,7 @@ import { Calendar, BookOpen, Clock, Bell, GraduationCap, ArrowRight } from 'luci
 import Link from 'next/link';
 import { Skeleton } from '@/components/ui/skeleton';
 import { syncUserToSupabase } from '@/app/actions/sync-user';
+import { StudentOnboardingModal } from '@/components/student-onboarding-modal';
 
 export default function StudentDashboard() {
   const { user, isLoaded } = useUser();
@@ -20,6 +21,7 @@ export default function StudentDashboard() {
   const [loading, setLoading] = useState(true);
   const [todaySchedule, setTodaySchedule] = useState<any[]>([]);
   const [upcomingCourses, setUpcomingCourses] = useState<any[]>([]);
+  const [showOnboarding, setShowOnboarding] = useState(false);
 
   useEffect(() => {
     if (isLoaded && !user) {
@@ -48,10 +50,17 @@ export default function StudentDashboard() {
         .select(`
           *,
           program:programs(name, code),
-          program_level:program_levels(level_name, level_code)
+          program_level:program_levels(name, level_number)
         `)
         .eq('user_id', user?.id)
         .single();
+
+      if (!student) {
+        // No student record - show onboarding modal
+        setShowOnboarding(true);
+        setLoading(false);
+        return;
+      }
 
       setStudentData(student);
 
@@ -108,15 +117,23 @@ export default function StudentDashboard() {
 
   return (
     <div className="container mx-auto px-4 py-8">
+      <StudentOnboardingModal 
+        open={showOnboarding} 
+        onComplete={() => {
+          setShowOnboarding(false);
+          fetchStudentData();
+        }}
+      />
+
       {/* Header */}
       <div className="mb-8">
         <h1 className="text-3xl font-bold text-primary mb-2">
-          Welcome back, {user?.email?.split('@')[0]}!
+          Welcome back, {user?.emailAddresses?.[0]?.emailAddress?.split('@')[0] || 'Student'}!
         </h1>
         <p className="text-muted-foreground">
           {studentData ? (
             <>
-              {studentData.program?.name} - {studentData.program_level?.level_name}
+              {studentData.program?.name} - Level {studentData.program_level?.level_number}
             </>
           ) : (
             'Complete your profile to get started'
